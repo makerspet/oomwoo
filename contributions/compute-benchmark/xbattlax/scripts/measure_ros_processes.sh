@@ -117,6 +117,41 @@ read_cmdline() {
   fi
 }
 
+read_parent_pid() {
+  local pid="$1" key value rest
+  while read -r key value rest; do
+    if [[ "$key" == "PPid:" ]]; then
+      printf '%s\n' "$value"
+      return 0
+    fi
+  done < "/proc/$pid/status" 2>/dev/null
+  return 1
+}
+
+# The pattern is part of the sampler's own command line and may be inherited
+# by its shell helpers. Exclude that process tree and the invoking shells.
+declare -A sampler_ancestors=()
+ancestor="$$"
+while [[ "$ancestor" =~ ^[0-9]+$ ]] && (( ancestor > 0 )); do
+  sampler_ancestors["$ancestor"]=1
+  ancestor="$(read_parent_pid "$ancestor")" || break
+done
+
+is_sampler_process() {
+  local pid="$1" parent
+  if [[ -n "${sampler_ancestors[$pid]:-}" ]]; then
+    return 0
+  fi
+  while [[ "$pid" =~ ^[0-9]+$ ]] && (( pid > 0 )); do
+    parent="$(read_parent_pid "$pid")" || return 1
+    [[ "$parent" =~ ^[0-9]+$ ]] || return 1
+    [[ "$parent" == "$$" ]] && return 0
+    [[ "$parent" == "$pid" ]] && return 1
+    pid="$parent"
+  done
+  return 1
+}
+
 read_comm() {
   local pid="$1"
   if [[ -r "/proc/$pid/comm" ]]; then
@@ -166,7 +201,7 @@ run_sampler() {
       for proc in /proc/[0-9]*; do
         pid="${proc##*/}"
         cmdline="$(read_cmdline "$pid")"
-        if [[ -n "$cmdline" && "$cmdline" =~ $pattern ]]; then
+        if [[ -n "$cmdline" && "$cmdline" =~ $pattern ]] && ! is_sampler_process "$pid"; then
           printf '%s\n' "$pid"
         fi
       done
