@@ -1,4 +1,4 @@
-# Benchmark sampler self-match: reproduction and proposed patch
+# Benchmark sampler self-match: reproduction and regression check
 
 The existing sampler matches its own command line: the regex supplied through
 `--pattern` is itself part of that command line. Invoking shells and sampler
@@ -14,36 +14,38 @@ bash contributions/compute-benchmark/xbattlax/scripts/measure_ros_processes.sh \
   --pattern oomwoo_no_target_7c91e --duration 1 --interval 1
 ```
 
-Expected: `no_process_match` rows. Observed on Linux: rows for the sampler and
-its invoking shell instead.
+Expected: `no_process_match` rows. Before the fix, Linux reported the sampler
+and its invoking shell instead.
 
-## Proposed fix
+## Fix and provenance
 
-`sampler-self-match.patch` excludes the sampler, its ancestors, and its helper
-process tree by PID ancestry. Other processes with matching command lines remain
-eligible, including workloads launched by the same parent as the sampler.
+The fix proposed in [PR #89](https://github.com/makerspet/oomwoo/pull/89) was
+applied to the canonical sampler in
+[PR #90](https://github.com/makerspet/oomwoo/pull/90). It excludes the sampler,
+its ancestors, and its helper process tree by PID ancestry. Other processes
+with matching command lines remain eligible, including workloads launched by
+the same parent as the sampler.
 
 The sampler should observe an independently launched workload: a workload started
 as a descendant of the sampler is intentionally excluded. This does not change
 the CPU metric (the existing `ps %cpu` is a lifetime average, not interval CPU).
 
-This proposal leaves the existing contributor's files untouched, following
-`docs/CONTRIBUTING.md`. Maintainers can apply the patch to the canonical script
-if accepted; no board/interface changes are requested.
+`sampler-self-match.patch` is retained as a historical record of the proposal;
+do not apply it to the already fixed script.
 
 ## Runnable regression check
 
-Requires Linux `/proc`, Bash 4+, Python 3, `patch`, and `sleep`; no ROS2 or Python
-packages are required. From the repository root:
+The functional check requires Linux `/proc`, Bash 4+, Python 3, and `sleep`;
+it skips on other platforms. No ROS2, `patch`, or Python packages are required.
+From the repository root:
 
 ```bash
 python3 contributions/compute-benchmark/TuanDanhng/test_sampler_patch.py
 ```
 
-The check copies the canonical script into a temporary directory, applies the
-patch, checks Bash syntax, verifies an absent target produces only
-`no_process_match`, and verifies an independently launched real target is still
-sampled. It does not modify the canonical script.
+The check tests the canonical script directly: it checks Bash syntax, verifies
+an absent target produces only `no_process_match`, and verifies an independently
+launched real target is still sampled. It does not modify the canonical script.
 
-Validation: regression check passed locally on Linux. No robot, Gazebo, or Pi
-benchmark is claimed. AI assistance was used to prepare and test this proposal.
+No robot, Gazebo, or Pi benchmark is claimed. AI assistance was used to prepare
+and test the original proposal and this follow-up.
