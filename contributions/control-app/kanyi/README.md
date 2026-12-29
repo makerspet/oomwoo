@@ -264,7 +264,7 @@ Input for the design-first RFC of the `sw-homeassistant` interface, which #93 ag
 
    | Home Assistant `vacuum` | OOMWOO today |
    |---|---|
-   | activity: cleaning, docked, idle, paused, returning, error | the prototype in #93 publishes `waiting`, `cleaning`, `recovering`, `paused`, `done` and `cancelled` for the coverage job; `docked` and `returning` have no source yet (dock-cycle) |
+   | activity: cleaning, docked, idle, paused, returning, error | the prototype in #93 publishes `waiting`, `cleaning`, `recovering`, `stopping`, `paused`, `done` and `cancelled` for the coverage job; `docked` and `returning` have no source yet (dock-cycle) |
    | start, pause, stop | the four job services of the prototype in #93 |
    | return_to_base | dock-cycle, docking not started |
    | clean_spot | cleaning-jobs spot mode, not started |
